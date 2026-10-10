@@ -6,7 +6,7 @@ type AccountLike = { label: string | null; phone: string | null; username: strin
 
 /**
  * The phone when Telegram gave it, else label / @username / id — monospace, so it copies with a tap.
- * The label follows the phone in brackets: «+77066843426 (OLIMP-1)».
+ * The label follows the phone in brackets: «+77001112233 (OLIMP-1)».
  */
 export function accountTag(account: AccountLike): string {
   if (!account.phone) return `<code>${escapeHtml(accountTitle(account))}</code>`

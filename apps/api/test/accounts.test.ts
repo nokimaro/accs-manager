@@ -36,7 +36,7 @@ describe('accounts api', () => {
     const quiet = await insertAccount()
     await ta.t.db.insert(codeMessages).values([
       { accountId: a.id, tgMessageId: 1, date: new Date('2026-10-03T09:00:00Z'), text: 'old', code: '111111' },
-      { accountId: a.id, tgMessageId: 2, date: new Date('2026-10-03T10:00:00Z'), text: 'new', code: '437610' },
+      { accountId: a.id, tgMessageId: 2, date: new Date('2026-10-03T10:00:00Z'), text: 'new', code: '575571' },
     ])
     const { items } = await json<{ items: AccountDto[] }>(await send(ta.app, '/api/accounts', { cookie }))
     expect(items).toHaveLength(2)
@@ -45,7 +45,7 @@ describe('accounts api', () => {
       phone: '77001234567',
       status: 'active',
       proxy: { id: p.id, host: p.host, status: 'ok', tgCountry: 'KZ' },
-      lastCode: '437610',
+      lastCode: '575571',
       lastCodeAt: '2026-10-03T10:00:00.000Z',
       device,
     })

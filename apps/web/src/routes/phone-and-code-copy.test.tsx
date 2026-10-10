@@ -18,16 +18,16 @@ class FakeEventSource extends EventTarget {
   close() {}
 }
 
-const labelled = accountFixture({ label: 'OLIMP-1', phone: '77066843426', lastCode: '437610', lastCodeAt: new Date(Date.now() - 5 * 60_000).toISOString() })
+const labelled = accountFixture({ label: 'OLIMP-1', phone: '77001112233', lastCode: '575571', lastCodeAt: new Date(Date.now() - 5 * 60_000).toISOString() })
 const plain = accountFixture({ id: '00000000-0000-4000-8000-0000000000a2', tgUserId: 7_000_002, phone: '77015550000' })
 const code: CodeDto = {
   id: 1,
   accountId: labelled.id,
-  account: { label: 'OLIMP-1', phone: '77066843426', username: null },
+  account: { label: 'OLIMP-1', phone: '77001112233', username: null },
   tgMessageId: 1,
   date: new Date().toISOString(),
-  text: 'Your code is 437610',
-  code: '437610',
+  text: 'Your code is 575571',
+  code: '575571',
   notifiedAt: null,
 }
 
@@ -63,12 +63,12 @@ describe('phones and codes', () => {
   it('the accounts list keeps the phone under a label, copies it without the plus, and shows the last code to copy', async () => {
     const { user, writeText } = setup('/accounts')
     const row = (await screen.findByRole('link', { name: 'OLIMP-1' })).closest('tr')!
-    expect(within(row).getByText('+77066843426')).toBeInTheDocument()
-    await user.click(within(row).getByRole('button', { name: 'Скопировать номер +77066843426' }))
-    expect(writeText).toHaveBeenLastCalledWith('77066843426')
+    expect(within(row).getByText('+77001112233')).toBeInTheDocument()
+    await user.click(within(row).getByRole('button', { name: 'Скопировать номер +77001112233' }))
+    expect(writeText).toHaveBeenLastCalledWith('77001112233')
 
-    await user.click(within(row).getByRole('button', { name: 'Скопировать код 437610' }))
-    expect(writeText).toHaveBeenLastCalledWith('437610')
+    await user.click(within(row).getByRole('button', { name: 'Скопировать код 575571' }))
+    expect(writeText).toHaveBeenLastCalledWith('575571')
     expect(within(row).getByText('5 минут назад')).toBeInTheDocument()
 
     // without a label the phone is the title, with the copy button next to it
@@ -79,9 +79,9 @@ describe('phones and codes', () => {
 
   it('the codes feed shows the phone of a labelled account with a copy button', async () => {
     const { user, writeText } = setup('/')
-    const row = (await screen.findByRole('button', { name: 'Скопировать код 437610' })).closest('tr')!
+    const row = (await screen.findByRole('button', { name: 'Скопировать код 575571' })).closest('tr')!
     expect(within(row).getByRole('link', { name: 'OLIMP-1' })).toBeInTheDocument()
-    await user.click(within(row).getByRole('button', { name: 'Скопировать номер +77066843426' }))
-    expect(writeText).toHaveBeenLastCalledWith('77066843426')
+    await user.click(within(row).getByRole('button', { name: 'Скопировать номер +77001112233' }))
+    expect(writeText).toHaveBeenLastCalledWith('77001112233')
   })
 })

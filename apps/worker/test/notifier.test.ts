@@ -8,8 +8,8 @@ import { setupWorker, type TestWorker } from './helpers.ts'
 
 describe('message format', () => {
   it('is one short line: phone (label), then the code, both monospace', () => {
-    expect(formatCodeMessage({ phone: '77066843426', label: 'OLIMP-1', username: null, tgUserId: 1 }, '437610', 'Your code is 437610')).toBe(
-      '<code>+77066843426</code> (OLIMP-1) получен код <code>437610</code>',
+    expect(formatCodeMessage({ phone: '77001112233', label: 'OLIMP-1', username: null, tgUserId: 1 }, '575571', 'Your code is 575571')).toBe(
+      '<code>+77001112233</code> (OLIMP-1) получен код <code>575571</code>',
     )
     expect(formatCodeMessage({ phone: '77001234567', label: null, username: null, tgUserId: 1 }, '575571', 'Your code is 575571')).toBe(
       '<code>+77001234567</code> получен код <code>575571</code>',

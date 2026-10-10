@@ -6,7 +6,7 @@ interface AccountOption {
   id: string
   label: string | null
   phone: string | null
-  /** what the input shows once chosen: «OLIMP-1 · +77066843426» */
+  /** what the input shows once chosen: «OLIMP-1 · +77001112233» */
   title: string
   /** label, phone, @username and name, lowercased — what the search matches */
   search: string
@@ -20,7 +20,7 @@ const toOption = (a: AccountDto): AccountOption => ({
   search: [a.label, a.phone, a.username && `@${a.username}`, a.firstName, a.lastName, String(a.tgUserId)].filter(Boolean).join(' ').toLowerCase(),
 })
 
-/** «+7 706 684» and «7066 84» both find +77066843426: spaces, brackets, dashes and the plus are ignored for digits. */
+/** «+7 700 111» and «7001 11» both find +77001112233: spaces, brackets, dashes and the plus are ignored for digits. */
 function matches(option: AccountOption, query: string): boolean {
   const q = query.trim().toLowerCase()
   if (!q) return true
