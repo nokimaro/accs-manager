@@ -269,6 +269,9 @@ CLI (`apps/api/src/cli.ts`): `admin:create|admin:reset-password|admin:disable --
 
   На проде с `86b9982`; живая проверка на настоящем Telegram (задача 10) ждёт владельца.
 - Итоги сессии планов 2 и 3, открытые пункты и отложенные мелочи: `docs/sessions/2026-10-03-plans-2-3-worker-telegram-phone-login.md`.
+- **2026-10-09/10:** аккаунты «в сети» (иначе Telegram Gateway не доставляет коды), «Отправить тестовый код» (секрет
+  `gateway.token` на проде ещё не задан), общие прокси, копирование номеров и кодов, фильтр ленты с поиском. На проде
+  с `1aaace5`. Итоги, эксперименты с Gateway и открытые пункты: `docs/sessions/2026-10-10-gateway-online-shared-proxies-copy-ui.md`.
 - Планы пишутся перед реализацией (скилл writing-plans) от спеки `docs/superpowers/specs/2026-10-03-accs-manager-design.md`.
   Отложенные пункты из ревью плана 1 перечислены в итогах сессии (раздел «Что дальше»).
 
