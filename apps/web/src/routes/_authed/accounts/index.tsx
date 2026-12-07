@@ -20,6 +20,7 @@ import { MoreHorizontalIcon } from 'lucide-react'
 import { AccountName } from '@/components/accounts/account-name'
 import { AccountStatusBadge } from '@/components/accounts/account-status-badge'
 import { AddAccountDialog } from '@/components/accounts/add-account-dialog'
+import { ReplaceProxiesButton } from '@/components/accounts/replace-proxies-button'
 import { DataTable, type ClientTableFeatures } from '@/components/data-table'
 import { CopyCodeButton } from '@/components/codes/copy-code-button'
 import { PageHeader } from '@/components/page-header'
@@ -138,7 +139,13 @@ function AccountsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Аккаунты" description="Telegram-аккаунты панели: перенесённые из tdata и вошедшие новой сессией — по QR или по номеру." actions={<AddAccountDialog />} />
+      <PageHeader title="Аккаунты" description="Telegram-аккаунты панели: перенесённые из tdata и вошедшие новой сессией — по QR или по номеру." actions={
+          <div className="flex flex-wrap gap-2">
+            <ReplaceProxiesButton accounts={data.items} />
+            <AddAccountDialog />
+          </div>
+        }
+      />
       <div className="flex flex-wrap items-end gap-4">
         <Field className="w-auto">
           <FieldLabel>Статус</FieldLabel>
