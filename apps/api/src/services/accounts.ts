@@ -1,5 +1,6 @@
-import { accounts, and, codeMessages, count, desc, eq, inArray, isNull, ne, proxies, sql, type Db } from '@workspace/db'
-import { REUSE_PROXY, type AccountDto, type UpdateAccountInput } from '@workspace/shared/accounts'
+import { accounts, and, codeMessages, count, desc, eq, inArray, isNotNull, isNull, ne, notInArray, or, proxies, sql, type Db } from '@workspace/db'
+import { REUSE_PROXY, type AccountDto, type AccountStatus, type ReplaceProxiesResult, type UpdateAccountInput } from '@workspace/shared/accounts'
+import { USABLE_PROXY_STATUSES } from '@workspace/shared/proxies'
 import { DomainError } from '../lib/errors.ts'
 
 type AccountRow = typeof accounts.$inferSelect
@@ -77,8 +78,6 @@ export async function updateAccount(db: Db, id: string, input: UpdateAccountInpu
   return getAccount(db, id)
 }
 
-const USABLE_PROXY_STATUSES = ['ok', 'unchecked', 'failing'] as const
-
 /** Enabled and working, not yet checked or only failing. Any number of accounts may share it. */
 export async function isProxyUsable(db: Db, proxyId: string): Promise<boolean> {
   const [proxy] = await db
@@ -128,10 +127,7 @@ export async function resolveProxyChoice(db: Db, choice: string | null, exceptAc
   return choice
 }
 
-/** Binds a proxy (`reuse` = the least loaded one), or none: `direct`, only by an explicit decision. */
-export async function setAccountProxy(db: Db, id: string, choice: string | null): Promise<AccountDto> {
-  const account = await getAccount(db, id)
-  const proxyId = await resolveProxyChoice(db, choice, id)
+async function bindProxy(db: Db, account: { id: string; status: AccountStatus }, proxyId: string | null): Promise<void> {
   await db
     .update(accounts)
     .set({
@@ -140,8 +136,37 @@ export async function setAccountProxy(db: Db, id: string, choice: string | null)
       // an account stopped because of its old proxy gets another chance with the new one
       ...(account.status === 'proxy_down' ? { status: 'pending_check' as const, statusReason: null, statusChangedAt: new Date() } : {}),
     })
-    .where(eq(accounts.id, id))
+    .where(eq(accounts.id, account.id))
+}
+
+/** Binds a proxy (`reuse` = the least loaded one), or none: `direct`, only by an explicit decision. */
+export async function setAccountProxy(db: Db, id: string, choice: string | null): Promise<AccountDto> {
+  const account = await getAccount(db, id)
+  await bindProxy(db, account, await resolveProxyChoice(db, choice, id))
   return getAccount(db, id)
+}
+
+/**
+ * «Заменить нерабочие прокси»: every account meant to go through a proxy whose proxy is gone, disabled or not usable
+ * gets the least loaded usable one; accounts on working proxies keep theirs. `ids` are the moved accounts.
+ */
+export async function replaceBrokenProxies(db: Db): Promise<ReplaceProxiesResult & { ids: string[] }> {
+  const broken = await db
+    .select({ id: accounts.id, status: accounts.status })
+    .from(accounts)
+    .leftJoin(proxies, eq(proxies.id, accounts.proxyId))
+    .where(and(eq(accounts.connectionMode, 'proxy'), or(isNull(proxies.id), isNotNull(proxies.disabledAt), notInArray(proxies.status, [...USABLE_PROXY_STATUSES]))))
+    .orderBy(accounts.createdAt)
+  if (broken.length === 0) return { moved: 0, proxies: 0, ids: [] }
+  const loads = await proxyLoads(db)
+  if (loads.size === 0) throw new DomainError(409, 'no_usable_proxy', 'Нет ни одного рабочего прокси — добавьте прокси')
+  const used = new Set<string>()
+  for (const account of broken) {
+    const proxyId = takeLeastLoaded(loads)!
+    used.add(proxyId)
+    await bindProxy(db, account, proxyId)
+  }
+  return { moved: broken.length, proxies: used.size, ids: broken.map((a) => a.id) }
 }
 
 const PAUSABLE = ['pending_check', 'active', 'proxy_down', 'frozen', 'error'] as const

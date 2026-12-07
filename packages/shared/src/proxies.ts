@@ -9,6 +9,9 @@ export type ProxySource = (typeof PROXY_SOURCES)[number]
 export const PROXY_STATUSES = ['provisioning', 'unchecked', 'ok', 'failing', 'dead', 'expired'] as const
 export type ProxyStatus = (typeof PROXY_STATUSES)[number]
 
+/** A proxy in one of these statuses (and not disabled) may carry accounts. */
+export const USABLE_PROXY_STATUSES = ['ok', 'unchecked', 'failing'] as const satisfies readonly ProxyStatus[]
+
 export const proxyStatusLabels: Record<ProxyStatus, string> = {
   provisioning: 'выдаётся',
   unchecked: 'не проверен',

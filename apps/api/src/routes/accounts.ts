@@ -6,7 +6,7 @@ import { z } from 'zod'
 import type { AppEnv } from '../deps.ts'
 import { DomainError } from '../lib/errors.ts'
 import { audited } from '../middleware/audit.ts'
-import { deleteAccountData, getAccount, listAccounts, pauseAccount, resumeAccount, setAccountProxy, updateAccount } from '../services/accounts.ts'
+import { deleteAccountData, getAccount, listAccounts, pauseAccount, replaceBrokenProxies, resumeAccount, setAccountProxy, updateAccount } from '../services/accounts.ts'
 import { sendTestCode, testCodeStatus } from '../services/test-code.ts'
 import { validationHook } from './validation.ts'
 
@@ -17,6 +17,18 @@ const NOT_RUNNING = new DomainError(409, 'not_running', 'Аккаунт сейч
 
 export const accountRoutes = new Hono<AppEnv>()
   .get('/accounts', async (c) => c.json({ items: await listAccounts(c.get('deps').db) }))
+  .post('/accounts/replace-proxies', audited('account.proxy.replace', { payload: null }), async (c) => {
+    const { db, bus, commands } = c.get('deps')
+    const { ids, ...result } = await replaceBrokenProxies(db)
+    c.set('audit', { ...c.get('audit'), payload: result })
+    if (ids.length > 0) {
+      // reconnect each moved account through its new proxy (or start one that was waiting for a working proxy)
+      for (const accountId of ids) await commands.send({ type: 'account.sync', accountId })
+      await bus.publish({ type: 'accounts.changed', ids })
+      await bus.publish({ type: 'proxies.changed', ids: [] })
+    }
+    return c.json(result)
+  })
   .get('/accounts/:id', zValidator('param', idParam, validationHook), async (c) => c.json(await getAccount(c.get('deps').db, c.req.valid('param').id)))
   .patch('/accounts/:id', audited('account.update', { target: ['account', 'id'] }), zValidator('param', idParam, validationHook), zValidator('json', updateAccountInput, validationHook), async (c) => {
     const { db, bus } = c.get('deps')

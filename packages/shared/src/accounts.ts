@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { PROXY_STATUSES, PROXY_TYPES } from './proxies.ts'
+import { PROXY_STATUSES, PROXY_TYPES, USABLE_PROXY_STATUSES } from './proxies.ts'
 
 export const ACCOUNT_STATUSES = ['pending_check', 'active', 'paused', 'proxy_down', 'unauthorized', 'banned', 'frozen', 'error'] as const
 export type AccountStatus = (typeof ACCOUNT_STATUSES)[number]
@@ -66,6 +66,15 @@ export const accountDto = z.object({
   createdAt: z.string(),
 })
 export type AccountDto = z.output<typeof accountDto>
+
+/** An account meant to go through a proxy whose proxy is gone or cannot carry it: «Заменить нерабочие прокси» moves it. */
+export function needsNewProxy(a: Pick<AccountDto, 'connectionMode' | 'proxy'>): boolean {
+  return a.connectionMode === 'proxy' && (a.proxy === null || !(USABLE_PROXY_STATUSES as readonly string[]).includes(a.proxy.status))
+}
+
+/** «Заменить нерабочие прокси»: how many accounts moved and onto how many proxies. */
+export const replaceProxiesResult = z.object({ moved: z.number(), proxies: z.number() })
+export type ReplaceProxiesResult = z.output<typeof replaceProxiesResult>
 
 export const updateAccountInput = z.object({
   label: z.string().trim().max(64).nullable().optional(),

@@ -28,6 +28,8 @@ let host = 1
 const insertProxy = async (values: Partial<typeof proxies.$inferInsert> = {}) =>
   (await ta.t.db.insert(proxies).values({ source: 'manual', type: 'socks5', host: `10.5.5.${host++}`, port: 1080, status: 'ok', tgCountry: 'KZ', ...values }).returning())[0]!
 const json = async <T,>(res: Response) => (await res.json()) as T
+const lastAudit = async (action: string) =>
+  (await ta.t.db.select().from(auditLog).where(eq(auditLog.action, action)).orderBy(desc(auditLog.id)).limit(1))[0]
 
 describe('accounts api', () => {
   it('lists accounts with their proxy and the last code with its time', async () => {
@@ -119,5 +121,53 @@ describe('accounts api', () => {
     const offline = await send(ta.app, `/api/accounts/${a.id}/sessions`, { cookie })
     expect(offline.status).toBe(409)
     expect(await json(offline)).toMatchObject({ error: 'not_running' })
+  })
+  it('moves every account off a broken proxy onto the least loaded working ones, leaving working ones alone', async () => {
+    const ok1 = await insertProxy()
+    const ok2 = await insertProxy({ status: 'unchecked' })
+    const expired = await insertProxy({ source: 'proxy_store', externalId: 'x1', status: 'expired' })
+    const dead = await insertProxy({ status: 'dead' })
+    const keeper = await insertAccount({ connectionMode: 'proxy', proxyId: ok1.id, status: 'active' })
+    const down = await insertAccount({ connectionMode: 'proxy', proxyId: expired.id, status: 'proxy_down' })
+    const paused = await insertAccount({ connectionMode: 'proxy', proxyId: expired.id, status: 'paused' })
+    const revoked = await insertAccount({ connectionMode: 'proxy', proxyId: expired.id, status: 'unauthorized' })
+    const onDead = await insertAccount({ connectionMode: 'proxy', proxyId: dead.id, status: 'proxy_down' })
+    const lost = await insertAccount({ connectionMode: 'proxy', proxyId: null, status: 'proxy_down' })
+    const direct = await insertAccount()
+
+    const res = await send(ta.app, '/api/accounts/replace-proxies', { cookie, method: 'POST' })
+    expect(res.status).toBe(200)
+    expect(await json(res)).toEqual({ moved: 5, proxies: 2 })
+
+    const rows = await ta.t.db.select().from(accounts)
+    const byId = new Map(rows.map((r) => [r.id, r]))
+    expect(byId.get(keeper.id)!.proxyId).toBe(ok1.id)
+    expect(byId.get(direct.id)).toMatchObject({ connectionMode: 'direct', proxyId: null })
+    const moved = [down, paused, revoked, onDead, lost].map((a) => byId.get(a.id)!)
+    expect(moved.every((a) => a.proxyId === ok1.id || a.proxyId === ok2.id)).toBe(true)
+    expect(rows.filter((r) => r.proxyId === ok1.id)).toHaveLength(3)
+    expect(rows.filter((r) => r.proxyId === ok2.id)).toHaveLength(3)
+    expect(byId.get(down.id)!.status).toBe('pending_check')
+    expect(byId.get(onDead.id)!.status).toBe('pending_check')
+    expect(byId.get(lost.id)).toMatchObject({ status: 'pending_check', connectionMode: 'proxy' })
+    expect(byId.get(paused.id)!.status).toBe('paused')
+    expect(byId.get(revoked.id)!.status).toBe('unauthorized')
+    const synced = ta.commands.sent.flatMap((c) => (c.type === 'account.sync' ? [c.accountId] : []))
+    expect(synced.sort()).toEqual(moved.map((a) => a.id).sort())
+    expect((await lastAudit('account.proxy.replace'))!.payload).toEqual({ moved: 5, proxies: 2 })
+  })
+
+  it('replaces nothing when nothing is broken and refuses without a working proxy', async () => {
+    const ok = await insertProxy()
+    await insertAccount({ connectionMode: 'proxy', proxyId: ok.id, status: 'active' })
+    expect(await json(await send(ta.app, '/api/accounts/replace-proxies', { cookie, method: 'POST' }))).toEqual({ moved: 0, proxies: 0 })
+    expect(ta.commands.sent).toEqual([])
+
+    await ta.t.db.update(proxies).set({ status: 'dead' }).where(eq(proxies.id, ok.id))
+    const refused = await send(ta.app, '/api/accounts/replace-proxies', { cookie, method: 'POST' })
+    expect(refused.status).toBe(409)
+    expect(await json(refused)).toMatchObject({ error: 'no_usable_proxy' })
+    expect((await ta.t.db.select().from(accounts))[0]!.proxyId).toBe(ok.id)
+    expect(ta.commands.sent).toEqual([])
   })
 })
