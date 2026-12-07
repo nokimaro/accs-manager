@@ -27,6 +27,7 @@ const shared = proxyFixture({
 const single = proxyFixture({ id: '00000000-0000-4000-8000-000000000002', host: '194.53.188.11', accounts: [{ id: '00000000-0000-4000-8000-0000000000a3', label: 'Третий', phone: null, username: null }] })
 const account = accountFixture({ id: '00000000-0000-4000-8000-0000000000a1', label: 'Первый', proxy: { id: shared.id, type: 'socks5', host: shared.host, port: shared.port, status: 'ok', tgCountry: 'KZ' } })
 const free = proxyFixture({ id: '00000000-0000-4000-8000-000000000003', host: '194.53.188.12' })
+const expiredStore = proxyFixture({ id: '00000000-0000-4000-8000-000000000004', host: '194.53.188.13', status: 'expired' })
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -38,7 +39,7 @@ function setup(path = '/proxies') {
       const u = new URL(url, 'http://panel.test')
       if (u.pathname === '/api/auth/me') return json({ id: 'a1', login: 'root' })
       if (u.pathname === '/api/settings') return json({ items: {} })
-      if (u.pathname === '/api/proxies') return json({ items: [shared, single, free] })
+      if (u.pathname === '/api/proxies') return json({ items: [shared, single, free, expiredStore] })
       if (u.pathname === '/api/proxies/sync-status') return json({ status: null })
       if (u.pathname === `/api/accounts/${account.id}`) return json(account)
       return json({ items: [] })
@@ -74,6 +75,13 @@ describe('proxies page', () => {
     await user.click(screen.getByRole('button', { name: 'Свободные' }))
     expect(screen.getByText(/194\.53\.188\.12:50101/)).toBeInTheDocument()
     expect(screen.queryByText(/194\.53\.188\.10:50101/)).not.toBeInTheDocument()
+  })
+
+  it('offers to delete an expired proxy-store proxy', async () => {
+    setup()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Действия: 194.53.188.13:50101' }))
+    expect(await screen.findByRole('menuitem', { name: 'Удалить' })).toBeInTheDocument()
   })
 
   it('the account card names the other accounts on its proxy', async () => {

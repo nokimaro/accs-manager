@@ -36,6 +36,7 @@ import { PageHeader } from '@/components/page-header'
 import { AccountName } from '@/components/accounts/account-name'
 import { TimeAgo } from '@/components/time-ago'
 import { AddProxyDialog } from '@/components/proxies/add-proxy-dialog'
+import { DeleteExpiredButton } from '@/components/proxies/delete-expired-button'
 import { ImportProxiesDialog } from '@/components/proxies/import-proxies-dialog'
 import { ProxyStatusBadge } from '@/components/proxies/proxy-status-badge'
 import { api, ApiError } from '@/lib/api'
@@ -206,7 +207,7 @@ function ProxiesPage() {
                     <DropdownMenuItem disabled={p.disabledAt === null && p.accounts.length > 0} onClick={() => toggle.mutate(p)}>
                       {p.disabledAt ? 'Включить' : 'Отключить'}
                     </DropdownMenuItem>
-                    {p.source === 'manual' && (
+                    {(p.source === 'manual' || p.status === 'expired') && (
                       <DropdownMenuItem variant="destructive" disabled={p.accounts.length > 0} onClick={() => setDeleteTarget(p)}>
                         Удалить
                       </DropdownMenuItem>
@@ -229,6 +230,7 @@ function ProxiesPage() {
         description="Пул прокси для аккаунтов. Проверяются подключением к Telegram, из proxy-store — синхронизируются автоматически."
         actions={
           <div className="flex flex-wrap gap-2">
+            <DeleteExpiredButton proxies={data.items} />
             <Button variant="outline" disabled={syncNow.isPending} onClick={() => syncNow.mutate()}>
               <RefreshCwIcon data-icon="inline-start" />
               Синхронизировать
