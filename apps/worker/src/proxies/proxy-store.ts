@@ -119,7 +119,9 @@ export async function syncProxyStore(
       byExternalId.delete(p.externalId)
       const issuedStatus = p.provisioning ? ('provisioning' as const) : ('unchecked' as const)
       if (!row) {
-        if (!p.provisioning && manualEndpoints.has(proxyEndpointKey(p))) {
+        // a proxy whose paid term is over carries nothing: it was expired (and maybe deleted) here — only a renewal brings it back
+        const over = p.expiresAt !== null && p.expiresAt <= new Date()
+        if (over || (!p.provisioning && manualEndpoints.has(proxyEndpointKey(p)))) {
           result.skipped++
           continue
         }

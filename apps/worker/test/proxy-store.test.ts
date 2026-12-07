@@ -19,7 +19,8 @@ beforeEach(async () => {
   await w.deps.settings.update({ 'proxyStore.enabled': true, 'proxyStore.apiKey': 'k3y-0123456789abcdef' }, { adminId: null })
 })
 
-const END = 1_793_571_000 // 2026-11-02
+// a month ahead: the proxies are paid for (a listed proxy whose term is over is not added)
+const END = Math.floor(Date.now() / 1000) + 30 * 86_400
 const item = (id: string, over: Record<string, unknown> = {}) => ({
   id,
   ip: `194.53.188.${id.slice(-2)}`,
@@ -86,6 +87,13 @@ describe('syncProxyStore', () => {
     expect(issued.providerMeta).toEqual({ orderId: '900', autoprolong: false, comment: null })
     expect((await w.t.db.select().from(proxies).where(eq(proxies.id, manual!.id)))[0]!.status).toBe('unchecked')
     expect(await readSyncStatus(w.deps.redis, statusKey)).toMatchObject({ ok: true, created: 2 })
+  })
+
+  it('does not add a listed proxy whose paid term is already over', async () => {
+    const past = Math.floor(Date.now() / 1000) - 86_400
+    const result = await syncProxyStore(w.deps, fakeFetch({ '5134001': item('5134001', { unixtime_end: past }) }), {}, statusKey)
+    expect(result).toMatchObject({ ok: true, created: 0, skipped: 1 })
+    expect(await w.t.db.select().from(proxies)).toEqual([])
   })
 
   it('updates changed credentials (reconnecting the bound account) and expires vanished proxies', async () => {
