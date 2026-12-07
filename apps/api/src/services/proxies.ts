@@ -10,7 +10,7 @@ import {
   type ProxyDto,
   type UpdateProxyInput,
 } from '@workspace/shared/proxies'
-import { eq, inArray, isNotNull } from '@workspace/db'
+import { and, eq, inArray, isNotNull, sql } from '@workspace/db'
 import { DomainError } from '../lib/errors.ts'
 
 type ProxyRow = typeof proxies.$inferSelect
@@ -148,8 +148,18 @@ export async function updateProxy(db: Db, id: string, input: UpdateProxyInput): 
 export async function deleteProxy(db: Db, id: string): Promise<void> {
   const proxy = await getProxy(db, id)
   if (proxy.accounts.length > 0) throw new DomainError(409, 'proxy_in_use', 'Прокси привязан к аккаунтам — сначала смените им прокси')
-  if (proxy.source === 'proxy_store') {
+  // an expired one is gone from the provider: if it comes back, the sync adds it again
+  if (proxy.source === 'proxy_store' && proxy.status !== 'expired') {
     throw new DomainError(409, 'managed_by_sync', 'Прокси из proxy-store управляется синхронизацией — его можно только отключить')
   }
   await db.delete(proxies).where(eq(proxies.id, id))
+}
+
+/** «Удалить истёкшие»: expired proxies of any source that no account uses. Returns their ids. */
+export async function deleteExpiredProxies(db: Db): Promise<string[]> {
+  const rows = await db
+    .delete(proxies)
+    .where(and(eq(proxies.status, 'expired'), sql`not exists (select 1 from ${accounts} where ${accounts.proxyId} = ${proxies.id})`))
+    .returning({ id: proxies.id })
+  return rows.map((r) => r.id)
 }

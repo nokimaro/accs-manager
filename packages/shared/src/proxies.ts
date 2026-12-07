@@ -192,6 +192,10 @@ export type ImportProxiesPreview = z.output<typeof importProxiesPreview>
 export const importProxiesResult = z.object({ created: z.number(), skipped: z.number() })
 export type ImportProxiesResult = z.output<typeof importProxiesResult>
 
+/** «Удалить истёкшие»: how many expired proxies without accounts left the pool. */
+export const deleteExpiredProxiesResult = z.object({ deleted: z.number() })
+export type DeleteExpiredProxiesResult = z.output<typeof deleteExpiredProxiesResult>
+
 // ---- proxy-store sync status (written by the worker, read by the api) ----
 
 export const PROXY_STORE_STATUS_KEY = 'accs:proxy-store:last-sync'

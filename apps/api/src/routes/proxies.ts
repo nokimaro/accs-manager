@@ -4,7 +4,7 @@ import { Hono } from 'hono'
 import { z } from 'zod'
 import type { AppEnv } from '../deps.ts'
 import { audited } from '../middleware/audit.ts'
-import { createProxy, deleteProxy, importProxies, listProxies, previewProxyImport, updateProxy } from '../services/proxies.ts'
+import { createProxy, deleteExpiredProxies, deleteProxy, importProxies, listProxies, previewProxyImport, updateProxy } from '../services/proxies.ts'
 import { validationHook } from './validation.ts'
 
 const idParam = z.object({ id: z.uuid() })
@@ -43,6 +43,14 @@ export const proxyRoutes = new Hono<AppEnv>()
     const proxy = await updateProxy(db, c.req.valid('param').id, c.req.valid('json'))
     await bus.publish({ type: 'proxies.changed', ids: [proxy.id] })
     return c.json(proxy)
+  })
+  // before /proxies/:id, which would reject «expired» as not a uuid
+  .delete('/proxies/expired', audited('proxy.delete_expired', { payload: null }), async (c) => {
+    const { db, bus } = c.get('deps')
+    const ids = await deleteExpiredProxies(db)
+    c.set('audit', { ...c.get('audit'), payload: { deleted: ids.length } })
+    if (ids.length > 0) await bus.publish({ type: 'proxies.changed', ids })
+    return c.json({ deleted: ids.length })
   })
   .delete('/proxies/:id', audited('proxy.delete', { target: ['proxy', 'id'] }), zValidator('param', idParam, validationHook), async (c) => {
     const { db, bus } = c.get('deps')

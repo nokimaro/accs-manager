@@ -132,4 +132,32 @@ describe('proxies api', () => {
     expect((await send(ta.app, '/api/proxies/sync', { cookie, method: 'POST' })).status).toBe(202)
     expect(ta.commands.sent).toEqual([{ type: 'proxy.check', proxyId: p!.id }, { type: 'proxy.sync' }])
   })
+  it('deletes expired proxies without accounts, whatever their source', async () => {
+    const insert = async (values: Partial<typeof proxies.$inferInsert>) =>
+      (await ta.t.db.insert(proxies).values({ source: 'manual', type: 'http', port: 3128, host: '', ...values }).returning())[0]!
+    const storeFree = await insert({ source: 'proxy_store', externalId: 'e1', host: '10.3.3.1', status: 'expired' })
+    const manualFree = await insert({ host: '10.3.3.2', status: 'expired' })
+    const bound = await insert({ source: 'proxy_store', externalId: 'e2', host: '10.3.3.3', status: 'expired' })
+    const dead = await insert({ host: '10.3.3.4', status: 'dead' })
+    const live = await insert({ source: 'proxy_store', externalId: 'e3', host: '10.3.3.5', status: 'ok' })
+    const device = { deviceModel: 'Desktop', systemVersion: 'Windows 11 x64', appVersion: '7.2.9 x64', langCode: 'ru' }
+    await ta.t.db.insert(accounts).values({ tgUserId: 901, source: 'tdata', clientProfile: 'desktop', device, connectionMode: 'proxy', proxyId: bound.id, status: 'proxy_down' })
+
+    const res = await send(ta.app, '/api/proxies/expired', { cookie, method: 'DELETE' })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ deleted: 2 })
+    const left = new Set((await ta.t.db.select({ id: proxies.id }).from(proxies)).map((p) => p.id))
+    expect([storeFree.id, manualFree.id].some((id) => left.has(id))).toBe(false)
+    expect([bound.id, dead.id, live.id].every((id) => left.has(id))).toBe(true)
+    expect((await lastAudit('proxy.delete_expired'))!.payload).toEqual({ deleted: 2 })
+  })
+
+  it('deletes one expired proxy-store proxy but still only disables a live one', async () => {
+    const [expired] = await ta.t.db.insert(proxies).values({ source: 'proxy_store', externalId: 'e4', type: 'http', host: '10.3.3.6', port: 3128, status: 'expired' }).returning()
+    const [live] = await ta.t.db.insert(proxies).values({ source: 'proxy_store', externalId: 'e5', type: 'http', host: '10.3.3.7', port: 3128, status: 'ok' }).returning()
+    expect((await send(ta.app, `/api/proxies/${expired!.id}`, { cookie, method: 'DELETE' })).status).toBe(204)
+    const refused = await send(ta.app, `/api/proxies/${live!.id}`, { cookie, method: 'DELETE' })
+    expect(refused.status).toBe(409)
+    expect(await refused.json()).toMatchObject({ error: 'managed_by_sync' })
+  })
 })
