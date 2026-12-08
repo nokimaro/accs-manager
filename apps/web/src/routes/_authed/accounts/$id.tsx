@@ -47,13 +47,13 @@ function ProxyNeighbours({ a }: { a: AccountDto }) {
   const others = proxies.data?.items.find((p) => p.id === a.proxy?.id)?.accounts.filter((o) => o.id !== a.id) ?? []
   if (others.length === 0) return null
   return (
-    <span className="flex flex-wrap items-start gap-x-4 gap-y-1">
+    <span className="flex flex-col gap-1.5">
       <span>Также на этом прокси:</span>
-      {others.map((o) => (
-        <span key={o.id} className="text-foreground">
-          <AccountName id={o.id} account={o} />
-        </span>
-      ))}
+      <span className="flex flex-col gap-1.5 text-foreground">
+        {others.map((o) => (
+          <AccountName key={o.id} id={o.id} account={o} />
+        ))}
+      </span>
     </span>
   )
 }
